@@ -390,8 +390,8 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-between shrink-0">
-          {onEdit ? (
+        {onEdit && (
+          <div className="pt-3 border-t border-slate-100 flex items-center shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -404,15 +404,8 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
               <Edit2 className="w-3.5 h-3.5" />
               <span>{lang === 'km' ? 'កែប្រែទិន្នន័យ' : 'Edit Record'}</span>
             </button>
-          ) : <div />}
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs transition cursor-pointer"
-          >
-            {lang === 'km' ? 'បិទ' : 'Close'}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

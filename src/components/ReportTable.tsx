@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { TruckRecord, Company, Product } from '../types';
-import { Search, Download, CheckCircle2, AlertTriangle, FileSpreadsheet, Scale, Edit2, Trash2, X, Check, Calendar } from 'lucide-react';
+import { Search, Download, CheckCircle2, AlertTriangle, FileSpreadsheet, Scale, Edit2, Trash2, X, Check, Calendar, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { formatRecordDateTime } from '../lib/calculator';
 import { CustomSelect, SelectOption } from './CustomSelect';
 import { RecordDetailModal } from './RecordDetailModal';
@@ -27,6 +27,14 @@ export const ReportTable: React.FC<ReportTableProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedCompany, setSelectedCompany] = useState<string>('ALL');
+
+  // Pagination
+  const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
+  const [pageSize, setPageSize] = useState<number>(25);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+
+  // Reset to page 1 whenever filters change
+  useEffect(() => { setCurrentPage(1); }, [searchTerm, selectedStatus, selectedCompany, pageSize]);
 
   // Excel Export Modal States
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -82,6 +90,11 @@ export const ReportTable: React.FC<ReportTableProps> = ({
     const matchesCompany = selectedCompany === 'ALL' || r.company_code === selectedCompany;
     return matchesPlate && matchesStatus && matchesCompany;
   });
+
+  // Pagination derived values
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   // Calculate filtered records for export
   const recordsToExport = React.useMemo(() => {
@@ -259,7 +272,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
               </p>
             </div>
           ) : (
-            filtered.map((r, i) => {
+            paginated.map((r, i) => {
               const isApproved = r.status === 'អនុញ្ញាត';
               const comp = getCompanyInfo(r);
               const isZeroDiff = Math.abs(r.diff_kg) < 0.001;
@@ -376,7 +389,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
 
                       {(onEditRecord || (isAdmin && onDeleteRecord)) && (
                         <div className="flex items-center space-x-1 border-l border-slate-200 pl-1.5">
-                          {onEditRecord && (
+                          {isAdmin && onEditRecord && (
                             <button
                               onClick={() => onEditRecord(r)}
                               className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition"
@@ -432,7 +445,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
                   </td>
                 </tr>
               ) : (
-                filtered.map((r, i) => {
+                paginated.map((r, i) => {
                   const isApproved = r.status === 'អនុញ្ញាត';
                   const comp = getCompanyInfo(r);
                   const isZeroDiff = Math.abs(r.diff_kg) < 0.001;
@@ -528,7 +541,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="flex items-center justify-center space-x-1">
-                            {onEditRecord && (
+                            {isAdmin && onEditRecord && (
                               <button
                                 type="button"
                                 onClick={() => onEditRecord(r)}
@@ -559,6 +572,118 @@ export const ReportTable: React.FC<ReportTableProps> = ({
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls (Mobile & Desktop) */}
+        {filtered.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+            {/* Left: Rows per page selector + range summary */}
+            <div className="flex items-center justify-between w-full sm:w-auto gap-3 text-xs text-slate-600">
+              <div className="flex items-center gap-2">
+                <span className="font-medium text-slate-500">
+                  {lang === 'km' ? 'បង្ហាញ៖' : 'Show:'}
+                </span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  className="px-2.5 py-1.5 bg-white border border-slate-200 hover:border-slate-300 rounded-lg font-bold text-slate-800 text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 cursor-pointer"
+                  aria-label={lang === 'km' ? 'ចំនួនកំណត់ត្រាក្នុងមួយទំព័រ' : 'Records per page'}
+                >
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-slate-500 hidden xs:inline">
+                  {lang === 'km' ? 'ជួរ' : 'rows'}
+                </span>
+              </div>
+
+              <span className="text-slate-500 font-medium">
+                {lang === 'km'
+                  ? `${(safePage - 1) * pageSize + 1}–${Math.min(safePage * pageSize, filtered.length)} នៃ ${filtered.length}`
+                  : `${(safePage - 1) * pageSize + 1}–${Math.min(safePage * pageSize, filtered.length)} of ${filtered.length}`}
+              </span>
+            </div>
+
+            {/* Right: Page navigation buttons */}
+            <div className="flex items-center justify-center gap-1 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setCurrentPage(1)}
+                disabled={safePage <= 1}
+                className="p-2 sm:p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                title={lang === 'km' ? 'ទំព័រដំបូង' : 'First page'}
+              >
+                <ChevronsLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+                className="p-2 sm:p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                title={lang === 'km' ? 'ទំព័រមុន' : 'Previous page'}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              {/* Desktop page numbers */}
+              <div className="hidden sm:flex items-center gap-1 px-1">
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                  .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                  .reduce<(number | 'ellipsis')[]>((acc, p, idx, arr) => {
+                    if (idx > 0 && p - arr[idx - 1] > 1) acc.push('ellipsis');
+                    acc.push(p);
+                    return acc;
+                  }, [])
+                  .map((item, idx) =>
+                    item === 'ellipsis' ? (
+                      <span key={`e-${idx}`} className="px-1.5 text-xs text-slate-400">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setCurrentPage(item)}
+                        className={`min-w-[30px] h-[30px] px-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          item === safePage
+                            ? 'bg-blue-600 text-white shadow-xs'
+                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+              </div>
+
+              {/* Mobile compact page indicator */}
+              <span className="sm:hidden px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg min-w-[76px] text-center">
+                {safePage} / {totalPages}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
+                className="p-2 sm:p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                title={lang === 'km' ? 'ទំព័របន្ទាប់' : 'Next page'}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={safePage >= totalPages}
+                className="p-2 sm:p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                title={lang === 'km' ? 'ទំព័រចុងក្រោយ' : 'Last page'}
+              >
+                <ChevronsRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Excel Export Date Selection Modal */}
@@ -755,7 +880,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
         products={products}
         isOpen={Boolean(detailRecord)}
         onClose={() => setDetailRecord(null)}
-        onEdit={onEditRecord}
+        onEdit={isAdmin ? onEditRecord : undefined}
         lang={lang}
       />
 

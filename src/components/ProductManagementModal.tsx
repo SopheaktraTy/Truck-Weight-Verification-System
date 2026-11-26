@@ -251,7 +251,7 @@ export const ProductManagementModal: React.FC<ProductManagementModalProps> = ({
           </div>
 
           {/* ── Footer ── */}
-          <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/60 shrink-0 flex items-center justify-between gap-3">
+          <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/60 shrink-0 flex items-center gap-3">
             <div className="flex items-center space-x-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               <span>
@@ -260,13 +260,6 @@ export const ProductManagementModal: React.FC<ProductManagementModalProps> = ({
                   : 'Changes are saved to Supabase immediately'}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition"
-            >
-              {lang === 'km' ? 'បិទ' : 'Close'}
-            </button>
           </div>
         </div>
       </div>

@@ -461,6 +461,10 @@ export function App() {
   // ── Truck Record CRUD (Edit & Delete) ───────────────────────────────────
 
   const handleEditRecord = (record: TruckRecord) => {
+    if (!isAdmin) {
+      alert(lang === 'km' ? 'សិទ្ធិជា Admin ត្រូវបានទាមទារដើម្បីកែប្រែកំណត់ត្រា!' : 'Admin privilege required to edit records!');
+      return;
+    }
     setEditingRecord(record);
     setIsEditRecordModalOpen(true);
   };
@@ -962,7 +966,7 @@ export function App() {
             products={products}
             lang={lang}
             isAdmin={isAdmin}
-            onEditRecord={handleEditRecord}
+            onEditRecord={isAdmin ? handleEditRecord : undefined}
             onDeleteRecord={handleDeleteRecord}
           />
         )}
