@@ -1,6 +1,6 @@
 import React from 'react';
 import { TruckRecord, Company, Product } from '../types';
-import { X, Scale, CheckCircle2, AlertTriangle, Package } from 'lucide-react';
+import { X, Scale, CheckCircle2, AlertTriangle, Package, Edit2 } from 'lucide-react';
 import { formatRecordDateTime } from '../lib/calculator';
 
 interface RecordDetailModalProps {
@@ -9,6 +9,7 @@ interface RecordDetailModalProps {
   products?: Product[];
   isOpen: boolean;
   onClose: () => void;
+  onEdit?: (record: TruckRecord) => void;
   lang: 'km' | 'en';
 }
 
@@ -18,8 +19,20 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
   products = [],
   isOpen,
   onClose,
+  onEdit,
   lang,
 }) => {
+  // Prevent background scroll when modal is open on mobile/desktop
+  React.useEffect(() => {
+    if (isOpen) {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = originalOverflow;
+      };
+    }
+  }, [isOpen]);
+
   if (!isOpen || !record) return null;
 
   const isApproved = record.status === 'អនុញ្ញាត';
@@ -33,7 +46,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 relative max-h-[92vh] sm:max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-start justify-between pb-3 sm:pb-4 border-b border-slate-100 shrink-0 gap-2">
           <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1">
@@ -88,11 +101,11 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
           </button>
         </div>
 
-        {/* Scrollable Content with Modern Sleek Custom Scrollbar */}
-        <div className="overflow-y-auto flex-1 py-4 space-y-4 custom-scrollbar pr-1 sm:pr-2">
+        {/* Scrollable Content: Hidden scrollbar on mobile, sleek custom scrollbar on desktop */}
+        <div className="overflow-y-auto flex-1 py-3 sm:py-4 space-y-3.5 sm:space-y-4 no-scrollbar sm:custom-scrollbar pr-0 sm:pr-2 [scrollbar-width:none] sm:[scrollbar-width:thin] [&::-webkit-scrollbar]:hidden sm:[&::-webkit-scrollbar]:block">
           {/* Weight Metrics Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+            <div className="p-2.5 sm:p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">
                 {lang === 'km' ? 'ទម្ងន់ឡានចូល' : 'Scale In'}
               </span>
@@ -101,7 +114,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
               </span>
             </div>
 
-            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
+            <div className="p-2.5 sm:p-3 bg-slate-50 border border-slate-200/80 rounded-xl">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">
                 {lang === 'km' ? 'ទម្ងន់ឡានចេញ' : 'Scale Out'}
               </span>
@@ -110,7 +123,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
               </span>
             </div>
 
-            <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl">
+            <div className="p-2.5 sm:p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl">
               <span className="text-[10px] uppercase font-bold text-blue-700 block">
                 {lang === 'km' ? 'សរុបជញ្ជីង (Net)' : 'Scale Net'}
               </span>
@@ -119,7 +132,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
               </span>
             </div>
 
-            <div className="p-3 bg-indigo-50/70 border border-indigo-200/80 rounded-xl">
+            <div className="p-2.5 sm:p-3 bg-indigo-50/70 border border-indigo-200/80 rounded-xl">
               <span className="text-[10px] uppercase font-bold text-indigo-700 block">
                 {lang === 'km' ? 'សរុបឃ្លាំង' : 'Warehouse Total'}
               </span>
@@ -130,7 +143,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
           </div>
 
           {/* Variance & Tolerance Box */}
-          <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="p-3 sm:p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3">
             <div>
               <span className="text-xs font-semibold text-slate-500">
                 {lang === 'km' ? 'លទ្ធផលផ្ទៀងផ្ទាត់ (Verification Summary):' : 'Verification Summary:'}
@@ -174,7 +187,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
             ) : (
               <>
                 {/* Mobile View (< sm): Sleek Clean Product Cards */}
-                <div className="sm:hidden space-y-2.5">
+                <div className="sm:hidden space-y-2">
                   {items.map((item, index) => {
                     const itemUnitWeight = Number(item.unit_weight_kg) || 0;
                     const matchedProd =
@@ -210,7 +223,7 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
                     return (
                       <div
                         key={item.id || index}
-                        className="p-3 bg-slate-50/90 border border-slate-200 rounded-2xl space-y-2 shadow-2xs"
+                        className="p-2.5 sm:p-3 bg-slate-50/90 border border-slate-200 rounded-2xl space-y-2 shadow-2xs"
                       >
                         <div className="flex items-center space-x-2.5">
                           <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold shrink-0">
@@ -377,10 +390,25 @@ export const RecordDetailModal: React.FC<RecordDetailModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="pt-3 border-t border-slate-100 flex justify-end shrink-0">
+        <div className="pt-3 border-t border-slate-100 flex items-center justify-between shrink-0">
+          {onEdit ? (
+            <button
+              type="button"
+              onClick={() => {
+                const rec = record;
+                onClose();
+                onEdit(rec);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-sm transition active:scale-95 cursor-pointer"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+              <span>{lang === 'km' ? 'កែប្រែទិន្នន័យ' : 'Edit Record'}</span>
+            </button>
+          ) : <div />}
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs transition"
+            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs transition cursor-pointer"
           >
             {lang === 'km' ? 'បិទ' : 'Close'}
           </button>

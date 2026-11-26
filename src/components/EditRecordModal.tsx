@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { TruckRecord, TruckRecordItem, Company, Product } from '../types';
 import { verifyTruckWeight, VerificationResult } from '../lib/calculator';
-import { X, Save, Scale, CheckCircle2, AlertTriangle, Trash2, Plus } from 'lucide-react';
+import { X, Save, Scale, CheckCircle2, AlertTriangle, Trash2, Plus, Package } from 'lucide-react';
+import { ProductDropdown } from './ProductDropdown';
 
 interface EditRecordModalProps {
   record: TruckRecord | null;
@@ -22,21 +23,29 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
   onSave,
   lang,
 }) => {
-  if (!isOpen || !record) return null;
+  // ── All hooks must be called unconditionally (before any early return) ──
+  const [plateNumber, setPlateNumber] = useState(record?.plate_number ?? '');
+  const [recordDate, setRecordDate] = useState(record?.record_date ?? '');
+  const [recordTime, setRecordTime] = useState(record?.record_time ?? '');
+  const [operatorName, setOperatorName] = useState(record?.operator_name ?? '');
 
-  const [plateNumber, setPlateNumber] = useState(record.plate_number);
-  const [recordDate, setRecordDate] = useState(record.record_date);
-  const [recordTime, setRecordTime] = useState(record.record_time || '');
-  const [operatorName, setOperatorName] = useState(record.operator_name || '');
+  const [scaleInKg, setScaleInKg] = useState(record?.scale_in_kg ?? 0);
+  const [scaleOutKg, setScaleOutKg] = useState(record?.scale_out_kg ?? 0);
+  const [tolerancePercent, setTolerancePercent] = useState(record?.tolerance_percent ?? 0.40);
 
-  const [scaleInKg, setScaleInKg] = useState(record.scale_in_kg);
-  const [scaleOutKg, setScaleOutKg] = useState(record.scale_out_kg);
-  const [tolerancePercent, setTolerancePercent] = useState(record.tolerance_percent ?? 0.40);
-
-  const [items, setItems] = useState<TruckRecordItem[]>(record.items || []);
+  const [items, setItems] = useState<TruckRecordItem[]>(record?.items ?? []);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Sync state when record changes
+  // Lock body scroll while modal is open
+  useEffect(() => {
+    if (isOpen) {
+      const original = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => { document.body.style.overflow = original; };
+    }
+  }, [isOpen]);
+
+  // Sync state when record changes (or modal opens with a new record)
   useEffect(() => {
     if (record) {
       setPlateNumber(record.plate_number);
@@ -62,6 +71,9 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
     return verifyTruckWeight(scaleInKg, scaleOutKg, rawItems, tolerancePercent);
   }, [scaleInKg, scaleOutKg, items, tolerancePercent]);
 
+  // Early return AFTER all hooks
+  if (!isOpen || !record) return null;
+
   const handleQuantityChange = (index: number, newQty: number) => {
     const updated = [...items];
     const item = updated[index];
@@ -73,10 +85,26 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
   };
 
   const handleProductChange = (index: number, productId: string) => {
-    const prod = products.find((p) => p.id === productId);
-    if (!prod) return;
     const updated = [...items];
     const item = updated[index];
+    if (!productId) {
+      updated[index] = {
+        ...item,
+        product_id: '',
+        product_name_kh: '',
+        product_name_en: '',
+        packaging_spec: '',
+        unit: '',
+        unit_weight_kg: 0,
+        total_weight_kg: 0,
+        total_weight_ton: 0,
+        product: undefined,
+      };
+      setItems(updated);
+      return;
+    }
+    const prod = products.find((p) => p.id === productId);
+    if (!prod) return;
     const totalKg = Math.round(item.quantity * prod.unit_weight_kg * 1000) / 1000;
     const totalTon = Math.round((totalKg / 1000) * 10000) / 10000;
     updated[index] = {
@@ -116,8 +144,8 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
     setItems([...items, newItem]);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!plateNumber.trim()) {
       alert(lang === 'km' ? 'សូមបញ្ចូលផ្លាកលេខរថយន្ត' : 'Plate number is required');
       return;
@@ -160,13 +188,13 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 relative flex flex-col max-h-[90vh]">
+      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200 relative flex flex-col max-h-[92vh] sm:max-h-[90vh]">
 
         {/* Fixed Header */}
-        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-slate-100 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-5 pt-4 sm:pt-5 pb-3 border-b border-slate-100 shrink-0">
           <div>
             <h3 className="text-base sm:text-lg font-bold text-slate-900">
-              {lang === 'km' ? 'កែប្រែកំណត់ត្រារថយន្ត (Admin Edit)' : 'Edit Truck Record (Admin)'}
+              {lang === 'km' ? 'កែប្រែកំណត់ត្រារថយន្ត' : 'Edit Truck Record'}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               {lang === 'km' ? 'កែសម្រួលទម្ងន់ជញ្ជីង ឬចំនួនទំនិញ' : 'Update weights or line items'}
@@ -182,9 +210,9 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
 
         {/* Scrollable body */}
         <form
+          id="edit-record-form"
           onSubmit={handleSubmit}
-          className="overflow-y-auto flex-1 px-5 py-4 space-y-4"
-          style={{ scrollbarWidth: 'thin', scrollbarColor: '#cbd5e1 transparent' }}
+          className="overflow-y-auto overflow-x-hidden flex-1 px-4 sm:px-5 py-4 space-y-4 no-scrollbar sm:custom-scrollbar [scrollbar-width:none] sm:[scrollbar-width:thin] [&::-webkit-scrollbar]:hidden sm:[&::-webkit-scrollbar]:block"
         >
 
           {/* Row 1: Plate + Date + Operator (3 cols) */}
@@ -333,7 +361,7 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
               {availableProducts.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => handleAddItem(availableProducts)}
+                  onClick={handleAddItem}
                   className="inline-flex items-center space-x-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold transition shadow-sm"
                 >
                   <Plus className="w-3 h-3" />
@@ -344,117 +372,219 @@ export const EditRecordModal: React.FC<EditRecordModalProps> = ({
 
             {items.length === 0 ? (
               <div
-                onClick={() => handleAddItem(availableProducts)}
+                onClick={handleAddItem}
                 className="text-center py-8 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs cursor-pointer hover:border-blue-300 hover:bg-blue-50/30 transition"
               >
                 <Plus className="w-5 h-5 mx-auto mb-1 text-slate-300" />
                 {lang === 'km' ? 'ចុចដើម្បីបន្ថែមមុខទំនិញ' : 'Click to add an item'}
               </div>
             ) : (
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wide">
-                    <tr>
-                      <th className="py-2.5 px-3">{lang === 'km' ? 'មុខទំនិញ' : 'Product'}</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">{lang === 'km' ? 'ទម្ងន់/ឯកតា' : 'Unit Wt'}</th>
-                      <th className="py-2.5 px-3 text-right">{lang === 'km' ? 'ចំនួន' : 'Qty'}</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">{lang === 'km' ? 'សរុប (Kg)' : 'Total Kg'}</th>
-                      <th className="py-2.5 px-3 text-center w-10"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
+              <>
+                {/* ── Mobile Table Layout (< md) with product image ── */}
+                <div className="md:hidden border border-slate-200 rounded-xl overflow-hidden">
+                  {/* Table Header */}
+                  <div className="grid grid-cols-[1fr_auto_72px_72px_32px] items-center bg-slate-50 border-b border-slate-200 px-2 py-2 gap-1.5">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                      {lang === 'km' ? 'មុខទំនិញ' : 'Product'}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase text-right whitespace-nowrap">
+                      {lang === 'km' ? 'ទម្ងន់/ឯកតា' : 'Unit Wt'}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase text-right">
+                      {lang === 'km' ? 'ចំនួន' : 'Qty'}
+                    </span>
+                    <span className="text-[10px] font-bold text-blue-600 uppercase text-right whitespace-nowrap">
+                      {lang === 'km' ? 'សរុប (Kg)' : 'Total'}
+                    </span>
+                    <span />
+                  </div>
+
+                  {/* Table Rows */}
+                  <div className="divide-y divide-slate-100">
                     {items.map((item, index) => {
                       const currentName = item.product_name_kh || item.product?.name_kh || item.product_name_en || '';
+                      const imgUrl = item.image_url || item.product?.image_url;
+                      const spec = item.packaging_spec || item.product?.packaging_spec || '';
                       return (
-                        <tr key={index} className="hover:bg-slate-50/80">
-                          {/* Product dropdown */}
-                          <td className="py-2 px-3">
-                            {availableProducts.length > 0 ? (
-                              <select
-                                value={item.product_id || ''}
-                                onChange={(e) => handleProductChange(index, e.target.value)}
-                                className="w-full min-w-[130px] px-2 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 bg-white focus:border-blue-500 outline-none"
-                              >
-                                {!item.product_id && (
-                                  <option value="" disabled>
-                                    {currentName || (lang === 'km' ? '-- ជ្រើសទំនិញ --' : '-- Select --')}
-                                  </option>
-                                )}
-                                {availableProducts.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {lang === 'km' ? p.name_kh : p.name_en}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span className="font-semibold text-slate-800">{currentName || '—'}</span>
-                            )}
-                          </td>
+                        <div key={index} className="px-2 py-2.5 hover:bg-slate-50/60 transition">
+                          {/* Row top: image + dropdown + delete */}
+                          <div className="flex items-center gap-2 mb-2">
+                            {/* Product image / fallback */}
+                            <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                              {imgUrl ? (
+                                <img src={imgUrl} alt={currentName} className="w-full h-full object-contain" />
+                              ) : (
+                                <Package className="w-4 h-4 text-slate-400" />
+                              )}
+                            </div>
 
-                          {/* Unit weight */}
-                          <td className="py-2 px-3 text-right font-medium text-slate-600 whitespace-nowrap">
-                            {Number(item.unit_weight_kg).toFixed(3)} Kg
-                          </td>
+                            {/* Product dropdown */}
+                            <div className="flex-1 min-w-0">
+                              {availableProducts.length > 0 ? (
+                                <ProductDropdown
+                                  selectedProductId={item.product_id || ''}
+                                  products={availableProducts}
+                                  onChange={(pid) => handleProductChange(index, pid)}
+                                  lang={lang}
+                                  fallbackLabel={currentName}
+                                />
+                              ) : (
+                                <span className="font-semibold text-slate-800 text-xs">{currentName || '—'}</span>
+                              )}
+                            </div>
 
-                          {/* Quantity input */}
-                          <td className="py-2 px-3 text-right">
-                            <input
-                              type="number"
-                              min="0"
-                              value={item.quantity}
-                              onChange={(e) => handleQuantityChange(index, parseFloat(e.target.value) || 0)}
-                              className="w-20 px-2 py-1 text-right font-bold border border-slate-200 rounded-lg outline-none focus:border-blue-500 text-sm bg-white"
-                            />
-                          </td>
-
-                          {/* Total */}
-                          <td className="py-2 px-3 text-right font-bold text-blue-700 whitespace-nowrap">
-                            {Number(item.total_weight_kg).toLocaleString(undefined, { minimumFractionDigits: 2 })} Kg
-                          </td>
-
-                          {/* Delete */}
-                          <td className="py-2 px-3 text-center">
+                            {/* Delete */}
                             <button
                               type="button"
                               onClick={() => handleRemoveItem(index)}
-                              className="p-1 text-slate-300 hover:text-rose-600 rounded transition"
+                              className="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition shrink-0"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
-                          </td>
-                        </tr>
+                          </div>
+
+                          {/* Row bottom: unit wt | qty input | total */}
+                          <div className="grid grid-cols-[1fr_72px_80px] gap-2 items-center pl-11">
+                            <div>
+                              {spec && (
+                                <span className="text-[10px] text-slate-400 block leading-tight truncate">{spec}</span>
+                              )}
+                              <span className="text-xs font-semibold text-slate-700">
+                                {Number(item.unit_weight_kg).toFixed(3)}
+                                <span className="text-[10px] font-normal text-slate-400 ml-0.5">Kg</span>
+                              </span>
+                            </div>
+
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              value={item.quantity}
+                              onChange={(e) => handleQuantityChange(index, parseFloat(e.target.value) || 0)}
+                              className="w-full px-2 py-1.5 text-right font-bold border border-slate-300 rounded-lg outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 text-sm bg-white"
+                            />
+
+                            <span className="text-xs font-black text-blue-700 text-right">
+                              {Number(item.total_weight_kg).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              <span className="text-[10px] font-normal text-slate-400 ml-0.5">Kg</span>
+                            </span>
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+                </div>
+
+                {/* Desktop Table Layout (md+) */}
+                <div className="hidden md:block border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wide">
+                      <tr>
+                        <th className="py-2.5 px-3">{lang === 'km' ? 'មុខទំនិញ' : 'Product'}</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">{lang === 'km' ? 'ទម្ងន់/ឯកតា' : 'Unit Wt'}</th>
+                        <th className="py-2.5 px-3 text-right">{lang === 'km' ? 'ចំនួន' : 'Qty'}</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">{lang === 'km' ? 'សរុប (Kg)' : 'Total Kg'}</th>
+                        <th className="py-2.5 px-3 text-center w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {items.map((item, index) => {
+                        const currentName = item.product_name_kh || item.product?.name_kh || item.product_name_en || '';
+                        const imgUrl = item.image_url || item.product?.image_url;
+                        return (
+                          <tr key={index} className="hover:bg-slate-50/80">
+                            {/* Product image + dropdown */}
+                            <td className="py-2 px-3 min-w-[220px]">
+                              <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                  {imgUrl ? (
+                                    <img src={imgUrl} alt={currentName} className="w-full h-full object-contain" />
+                                  ) : (
+                                    <Package className="w-4 h-4 text-slate-400" />
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  {availableProducts.length > 0 ? (
+                                    <ProductDropdown
+                                      selectedProductId={item.product_id || ''}
+                                      products={availableProducts}
+                                      onChange={(pid) => handleProductChange(index, pid)}
+                                      lang={lang}
+                                      fallbackLabel={currentName}
+                                    />
+                                  ) : (
+                                    <span className="font-semibold text-slate-800">{currentName || '—'}</span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* Unit weight */}
+                            <td className="py-2 px-3 text-right font-medium text-slate-600 whitespace-nowrap">
+                              {Number(item.unit_weight_kg).toFixed(3)} Kg
+                            </td>
+
+                            {/* Quantity input */}
+                            <td className="py-2 px-3 text-right">
+                              <input
+                                type="number"
+                                min="0"
+                                value={item.quantity}
+                                onChange={(e) => handleQuantityChange(index, parseFloat(e.target.value) || 0)}
+                                className="w-20 px-2 py-1 text-right font-bold border border-slate-200 rounded-lg outline-none focus:border-blue-500 text-sm bg-white"
+                              />
+                            </td>
+
+                            {/* Total */}
+                            <td className="py-2 px-3 text-right font-bold text-blue-700 whitespace-nowrap">
+                              {Number(item.total_weight_kg).toLocaleString(undefined, { minimumFractionDigits: 2 })} Kg
+                            </td>
+
+                            {/* Delete */}
+                            <td className="py-2 px-3 text-center">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItem(index)}
+                                className="p-1 text-slate-300 hover:text-rose-600 rounded transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
-
-          {/* Footer buttons inside scroll — always visible at bottom */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end space-x-2 pb-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
-            >
-              {lang === 'km' ? 'បោះបង់' : 'Cancel'}
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center space-x-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-60"
-            >
-              {isSubmitting ? (
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              <span>{isSubmitting ? (lang === 'km' ? 'កំពុងរក្សាទុក...' : 'Saving...') : (lang === 'km' ? 'រក្សាទុកការកែប្រែ' : 'Save Changes')}</span>
-            </button>
-          </div>
         </form>
+
+        {/* Sticky Footer — always pinned at the bottom of the modal */}
+        <div className="shrink-0 px-4 sm:px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2 bg-white rounded-b-3xl">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="flex-1 sm:flex-initial px-5 py-2.5 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
+          >
+            {lang === 'km' ? 'បោះបង់' : 'Cancel'}
+          </button>
+          <button
+            type="submit"
+            form="edit-record-form"
+            disabled={isSubmitting}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center space-x-1.5 px-5 py-2.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-60"
+          >
+            {isSubmitting ? (
+              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            <span>{isSubmitting ? (lang === 'km' ? 'កំពុងរក្សាទុក...' : 'Saving...') : (lang === 'km' ? 'រក្សាទុកការកែប្រែ' : 'Save Changes')}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -22,7 +22,11 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Predefined admin emails for fallback/offline checks
-const KNOWN_ADMIN_EMAILS = ['pheaktra.st67@gmail.com', 'lynasem99@gmail.com'];
+const KNOWN_ADMIN_EMAILS = [
+  'pheaktra.st67@gmail.com',
+  'lyna.sem99@gmail.com',
+  'lynasem99@gmail.com',
+];
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);

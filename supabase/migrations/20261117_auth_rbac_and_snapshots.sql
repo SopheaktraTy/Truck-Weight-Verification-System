@@ -62,7 +62,7 @@ DECLARE
     assigned_role VARCHAR(50);
 BEGIN
     -- Check predefined admin emails or first user
-    IF LOWER(NEW.email) IN ('pheaktra.st67@gmail.com', 'lynasem99@gmail.com') THEN
+    IF LOWER(NEW.email) IN ('pheaktra.st67@gmail.com', 'lyna.sem99@gmail.com', 'lynasem99@gmail.com') THEN
         assigned_role := 'admin';
     ELSE
         SELECT COUNT(*) INTO user_count FROM public.profiles;

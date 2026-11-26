@@ -50,12 +50,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, lang }) =
               <ShieldCheck className="w-8 h-8" />
             </div>
             <h3 className="text-xl font-bold text-slate-900">
-              {lang === 'km' ? 'ចូលប្រើប្រាស់ប្រព័ន្ធ' : 'Sign In to System'}
+              {lang === 'km' ? 'ចូលជា Admin' : 'Admin Sign In'}
             </h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-[240px]">
+            <p className="text-xs text-slate-500 mt-1 max-w-[260px]">
               {lang === 'km'
-                ? 'ចូលតាម Google OAuth ដើម្បីគ្រប់គ្រងទិន្នន័យ'
-                : 'Sign in with your Google account to access system'}
+                ? 'ការបញ្ចូលទិន្នន័យឡានមិនទាមទារ Login ទេ។ ចូលនៅទីនេះសម្រាប់តែសិទ្ធិគ្រប់គ្រង Admin ប៉ុណ្ណោះ។'
+                : 'Data entry does not require login. Sign in here for Administrator privileges only.'}
             </p>
           </div>
 
@@ -72,8 +72,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, lang }) =
               </div>
               <p className="text-[11px] leading-relaxed text-amber-700">
                 {lang === 'km'
-                  ? 'សូមបើក Google ក្នុង Supabase Dashboard > Authentication > Providers > Google។ ឬចុច "ចូលរហ័សជា Admin" ខាងក្រោមដើម្បីចូលភ្លាមៗ!'
-                  : 'Please enable Google in Supabase Dashboard > Authentication > Providers > Google, or click "1-Click Admin Access" below to sign in right now!'}
+                  ? 'សូមបើក Google Provider ក្នុង Supabase Dashboard > Authentication > Providers > Google។'
+                  : 'Please enable Google provider in Supabase Dashboard > Authentication > Providers > Google.'}
               </p>
             </div>
           )}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TruckRecord, Company, Product } from '../types';
-import { Search, Download, CheckCircle2, AlertTriangle, FileSpreadsheet, Scale, Edit2, Trash2, X, Check } from 'lucide-react';
+import { Search, Download, CheckCircle2, AlertTriangle, FileSpreadsheet, Scale, Edit2, Trash2, X, Check, Calendar } from 'lucide-react';
 import { formatRecordDateTime } from '../lib/calculator';
 import { CustomSelect, SelectOption } from './CustomSelect';
 import { RecordDetailModal } from './RecordDetailModal';
@@ -374,23 +374,23 @@ export const ReportTable: React.FC<ReportTableProps> = ({
                         ±{(r.tolerance_percent ?? 0.40).toFixed(1)}%
                       </span>
 
-                      {isAdmin && (
+                      {(onEditRecord || (isAdmin && onDeleteRecord)) && (
                         <div className="flex items-center space-x-1 border-l border-slate-200 pl-1.5">
                           {onEditRecord && (
                             <button
                               onClick={() => onEditRecord(r)}
                               className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                              title="Admin Edit"
+                              title={lang === 'km' ? 'កែប្រែ' : 'Edit'}
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
                           )}
 
-                          {onDeleteRecord && (
+                          {isAdmin && onDeleteRecord && (
                             <button
                               onClick={() => setRecordToDelete(r)}
                               className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                              title="Admin Delete"
+                              title={lang === 'km' ? 'លុប (Admin)' : 'Delete (Admin)'}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -419,7 +419,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
                 <th className="py-2.5 px-3 text-right whitespace-nowrap">{lang === 'km' ? 'ភាគរយ (%)' : 'Diff (%)'}</th>
                 <th className="py-2.5 px-3 text-center whitespace-nowrap">{lang === 'km' ? 'កម្រិតលំអៀង (%)' : 'Tolerance'}</th>
                 <th className="py-2.5 px-3 text-center whitespace-nowrap">{lang === 'km' ? 'ស្ថានភាព' : 'Status'}</th>
-                {isAdmin && (
+                {(onEditRecord || (isAdmin && onDeleteRecord)) && (
                   <th className="py-2.5 px-3 text-center whitespace-nowrap">{lang === 'km' ? 'សកម្មភាព' : 'Actions'}</th>
                 )}
               </tr>
@@ -427,7 +427,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 10 : 9} className="py-10 text-center text-slate-400">
+                  <td colSpan={(onEditRecord || (isAdmin && onDeleteRecord)) ? 10 : 9} className="py-10 text-center text-slate-400">
                     {lang === 'km' ? 'មិនមានទិន្នន័យត្រូវស្វែងរកទេ' : 'No records found matching filters'}
                   </td>
                 </tr>
@@ -522,7 +522,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
                           <span>{r.status}</span>
                         </span>
                       </td>
-                      {isAdmin && (
+                      {(onEditRecord || (isAdmin && onDeleteRecord)) && (
                         <td
                           className="py-3 px-3 text-center whitespace-nowrap"
                           onClick={(e) => e.stopPropagation()}
@@ -533,13 +533,13 @@ export const ReportTable: React.FC<ReportTableProps> = ({
                                 type="button"
                                 onClick={() => onEditRecord(r)}
                                 className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                                title={lang === 'km' ? 'កែប្រែកំណត់ត្រា (Admin)' : 'Edit Record (Admin)'}
+                                title={lang === 'km' ? 'កែប្រែកំណត់ត្រា' : 'Edit Record'}
                               >
                                 <Edit2 className="w-4 h-4" />
                               </button>
                             )}
 
-                            {onDeleteRecord && (
+                            {isAdmin && onDeleteRecord && (
                               <button
                                 type="button"
                                 onClick={() => setRecordToDelete(r)}
@@ -755,6 +755,7 @@ export const ReportTable: React.FC<ReportTableProps> = ({
         products={products}
         isOpen={Boolean(detailRecord)}
         onClose={() => setDetailRecord(null)}
+        onEdit={onEditRecord}
         lang={lang}
       />
 

@@ -25,6 +25,12 @@ const toValidUUIDOrNull = (id?: string | null): string | null => {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null;
 };
 
+const extractMissingColumn = (message?: string): string | null => {
+  if (!message) return null;
+  const match = message.match(/Could not find the '([^']+)' column/i);
+  return match ? match[1] : null;
+};
+
 export function App() {
   const [activeTab, setActiveTab] = useState<'entry' | 'report'>('entry');
   const [lang, setLang] = useState<'km' | 'en'>('km');
@@ -61,7 +67,7 @@ export function App() {
   const [recordTime, setRecordTime] = useState<string>(
     new Date().toTimeString().slice(0, 5)
   );
-  const [operatorName, setOperatorName] = useState<string>('');
+  const [operatorName, setOperatorName] = useState<string>('Sopheaktra');
   const [scaleInKg, setScaleInKg] = useState<number>(0);
   const [scaleOutKg, setScaleOutKg] = useState<number>(0);
   const [tolerancePercent, setTolerancePercent] = useState<number>(0.40);
@@ -95,16 +101,8 @@ export function App() {
   }, [selectedCompanyId]);
 
   // Fetch data from Supabase if configured
-  const loadFromSupabase = async (isManualSync = false) => {
+  const loadFromSupabase = async (_isManualSync = false) => {
     if (!isSupabaseConfigured || !supabase) {
-      if (isManualSync) {
-        setSaveNotification(
-          lang === 'km'
-            ? 'ℹ️ កំពុងដំណើរការក្នុង Demo Mode (សូមភ្ជាប់ Supabase ក្នុង .env)'
-            : 'ℹ️ Running in Demo Mode (Connect Supabase in .env to sync cloud data)'
-        );
-        setTimeout(() => setSaveNotification(null), 3500);
-      }
       return;
     }
 
@@ -340,29 +338,49 @@ export function App() {
 
     try {
       if (isSupabaseConfigured && supabase) {
-        const { data: recordData, error: recordError } = await supabase
+        const payload: any = {
+          plate_number: newRecord.plate_number,
+          company_id: newRecord.company_id,
+          record_date: newRecord.record_date,
+          scale_in_kg: newRecord.scale_in_kg,
+          scale_out_kg: newRecord.scale_out_kg,
+          scale_net_kg: newRecord.scale_net_kg,
+          warehouse_total_kg: newRecord.warehouse_total_kg,
+          diff_kg: newRecord.diff_kg,
+          diff_percent: newRecord.diff_percent,
+          tolerance_percent: newRecord.tolerance_percent ?? 0.40,
+          status: newRecord.status,
+          status_message: newRecord.status_message,
+          operator_name: newRecord.operator_name || 'Operator',
+        };
+
+        if (newRecord.record_time) {
+          payload.record_time = newRecord.record_time;
+        }
+
+        const validOperatorId = toValidUUIDOrNull(newRecord.operator_id);
+        if (validOperatorId) {
+          payload.operator_id = validOperatorId;
+        }
+
+        let insertRes = await supabase
           .from('truck_records')
-          .insert({
-            plate_number: newRecord.plate_number,
-            company_id: newRecord.company_id,
-            record_date: newRecord.record_date,
-            record_time: newRecord.record_time || null,
-            scale_in_kg: newRecord.scale_in_kg,
-            scale_out_kg: newRecord.scale_out_kg,
-            scale_net_kg: newRecord.scale_net_kg,
-            warehouse_total_kg: newRecord.warehouse_total_kg,
-            diff_kg: newRecord.diff_kg,
-            diff_percent: newRecord.diff_percent,
-            tolerance_percent: newRecord.tolerance_percent,
-            status: newRecord.status,
-            status_message: newRecord.status_message,
-            operator_id: toValidUUIDOrNull(newRecord.operator_id),
-            operator_name: newRecord.operator_name,
-          })
+          .insert(payload)
           .select()
           .single();
 
-        if (recordError) throw recordError;
+        // If insert fails due to missing record_time column on DB, retry without it
+        if (insertRes.error && insertRes.error.message?.includes('record_time')) {
+          delete payload.record_time;
+          insertRes = await supabase
+            .from('truck_records')
+            .insert(payload)
+            .select()
+            .single();
+        }
+
+        if (insertRes.error) throw insertRes.error;
+        const recordData = insertRes.data;
 
         newRecord.id = recordData.id;
 
@@ -384,8 +402,22 @@ export function App() {
           }));
 
         if (childItems.length > 0) {
-          const { error: itemsError } = await supabase.from('truck_record_items').insert(childItems);
-          if (itemsError) throw itemsError;
+          let itemsRes = await supabase.from('truck_record_items').insert(childItems);
+
+          // Fallback if snapshot columns not yet migrated on DB
+          if (itemsRes.error && (itemsRes.error.message?.includes('product_name') || itemsRes.error.message?.includes('packaging_spec'))) {
+            const basicItems = childItems.map((i) => ({
+              record_id: i.record_id,
+              product_id: i.product_id,
+              quantity: i.quantity,
+              unit_weight_kg: i.unit_weight_kg,
+              total_weight_kg: i.total_weight_kg,
+              total_weight_ton: i.total_weight_ton,
+            }));
+            itemsRes = await supabase.from('truck_record_items').insert(basicItems);
+          }
+
+          if (itemsRes.error) throw itemsRes.error;
         }
 
         newRecord.items = childItems as any;
@@ -426,60 +458,71 @@ export function App() {
     }
   };
 
-  // ── Admin Truck Record CRUD (Edit & Delete) ───────────────────────────────
+  // ── Truck Record CRUD (Edit & Delete) ───────────────────────────────────
 
   const handleEditRecord = (record: TruckRecord) => {
-    if (!isAdmin) {
-      alert(lang === 'km' ? 'សិទ្ធិជា Admin ត្រូវបានទាមទារដើម្បីកែប្រែកំណត់ត្រា!' : 'Admin privilege required to edit records!');
-      return;
-    }
     setEditingRecord(record);
     setIsEditRecordModalOpen(true);
   };
 
   const handleSaveEditedRecord = async (updatedRecord: TruckRecord, updatedItems: TruckRecordItem[]) => {
-    if (!isAdmin) {
-      alert(lang === 'km' ? 'សិទ្ធិជា Admin ត្រូវបានទាមទារ!' : 'Admin privilege required!');
-      return;
-    }
-
     try {
       if (isSupabaseConfigured && supabase && updatedRecord.id) {
-        // 1. Update truck_records header
-        const { error: recErr } = await supabase
+        // 1. Update truck_records header (strip any columns absent in DB schema cache)
+        const basePayload: Record<string, any> = {
+          plate_number: updatedRecord.plate_number,
+          record_date: updatedRecord.record_date,
+          record_time: updatedRecord.record_time || null,
+          scale_in_kg: updatedRecord.scale_in_kg,
+          scale_out_kg: updatedRecord.scale_out_kg,
+          scale_net_kg: updatedRecord.scale_net_kg,
+          warehouse_total_kg: updatedRecord.warehouse_total_kg,
+          diff_kg: updatedRecord.diff_kg,
+          diff_percent: updatedRecord.diff_percent,
+          tolerance_percent: updatedRecord.tolerance_percent ?? 0.40,
+          status: updatedRecord.status,
+          status_message: updatedRecord.status_message,
+          operator_name: updatedRecord.operator_name,
+          driver_name: updatedRecord.driver_name,
+          notes: updatedRecord.notes,
+          updated_by: profile?.full_name || user?.email || operatorName || updatedRecord.operator_name || 'Operator',
+          updated_at: new Date().toISOString(),
+        };
+
+        const validUserId = toValidUUIDOrNull(user?.id);
+        if (validUserId) {
+          basePayload.updated_by_id = validUserId;
+        }
+
+        let updateRes = await supabase
           .from('truck_records')
-          .update({
-            plate_number: updatedRecord.plate_number,
-            record_date: updatedRecord.record_date,
-            record_time: updatedRecord.record_time || null,
-            scale_in_kg: updatedRecord.scale_in_kg,
-            scale_out_kg: updatedRecord.scale_out_kg,
-            scale_net_kg: updatedRecord.scale_net_kg,
-            warehouse_total_kg: updatedRecord.warehouse_total_kg,
-            diff_kg: updatedRecord.diff_kg,
-            diff_percent: updatedRecord.diff_percent,
-            tolerance_percent: updatedRecord.tolerance_percent ?? 0.40,
-            status: updatedRecord.status,
-            status_message: updatedRecord.status_message,
-            operator_name: updatedRecord.operator_name,
-            driver_name: updatedRecord.driver_name,
-            notes: updatedRecord.notes,
-            updated_by: profile?.full_name || user?.email || 'Admin',
-            updated_by_id: toValidUUIDOrNull(user?.id),
-            updated_at: new Date().toISOString(),
-          })
+          .update(basePayload)
           .eq('id', updatedRecord.id);
 
-        if (recErr) throw recErr;
+        for (let attempt = 0; attempt < 10 && updateRes.error; attempt++) {
+          const missingCol = extractMissingColumn(updateRes.error.message);
+          if (!missingCol || !(missingCol in basePayload)) break;
+          delete basePayload[missingCol];
+          updateRes = await supabase
+            .from('truck_records')
+            .update(basePayload)
+            .eq('id', updatedRecord.id);
+        }
+
+        if (updateRes.error) throw updateRes.error;
 
         // 2. Replace child items
-        await supabase.from('truck_record_items').delete().eq('record_id', updatedRecord.id);
+        const { error: delErr } = await supabase
+          .from('truck_record_items')
+          .delete()
+          .eq('record_id', updatedRecord.id);
+        if (delErr) throw delErr;
 
-        const itemsToInsert = updatedItems
+        let itemsToInsert: Record<string, any>[] = updatedItems
           .filter((i) => i.quantity > 0)
           .map((i) => ({
             record_id: updatedRecord.id,
-            product_id: i.product_id || null,
+            product_id: toValidUUIDOrNull(i.product_id),
             product_name_kh: i.product_name_kh,
             product_name_en: i.product_name_en,
             packaging_spec: i.packaging_spec,
@@ -492,11 +535,24 @@ export function App() {
           }));
 
         if (itemsToInsert.length > 0) {
-          const { error: itemsErr } = await supabase.from('truck_record_items').insert(itemsToInsert);
-          if (itemsErr) throw itemsErr;
+          let itemsRes = await supabase.from('truck_record_items').insert(itemsToInsert);
+
+          for (let attempt = 0; attempt < 10 && itemsRes.error; attempt++) {
+            const missingCol = extractMissingColumn(itemsRes.error.message);
+            if (!missingCol) break;
+            itemsToInsert = itemsToInsert.map((row) => {
+              const copy = { ...row };
+              delete copy[missingCol];
+              return copy;
+            });
+            itemsRes = await supabase.from('truck_record_items').insert(itemsToInsert);
+          }
+
+          if (itemsRes.error) throw itemsRes.error;
         }
       }
 
+      // Update local state immediately (optimistic update)
       setRecords((prev) =>
         prev.map((r) =>
           r.id === updatedRecord.id ? { ...updatedRecord, items: updatedItems } : r
@@ -511,7 +567,7 @@ export function App() {
       setTimeout(() => setSaveNotification(null), 3000);
     } catch (err: any) {
       console.error('Error updating record:', err);
-      alert('Failed to update record: ' + (err.message || err));
+      throw err;
     }
   };
 

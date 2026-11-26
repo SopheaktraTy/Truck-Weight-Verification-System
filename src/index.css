@@ -30,8 +30,10 @@
     }
   }
 
-  /* iOS & Safari Date Input Normalization */
-  input[type="date"] {
+  /* iOS & Safari Date & DateTime Input Normalization */
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"] {
     -webkit-appearance: none;
     appearance: none;
     position: relative;
@@ -39,14 +41,18 @@
     line-height: normal;
   }
 
-  input[type="date"]::-webkit-date-and-time-value {
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value {
     text-align: left;
     min-height: 1.25em;
     padding: 0;
   }
 
-  /* Expand native picker indicator across entire input with 0 opacity so tapping anywhere opens datepicker on iOS */
-  input[type="date"]::-webkit-calendar-picker-indicator {
+  /* Expand native picker indicator across entire input with 0 opacity so tapping anywhere opens picker on iOS */
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
     position: absolute;
     top: 0;
     left: 0;
@@ -84,5 +90,39 @@
   .custom-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: #cbd5e1 transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+  .custom-scrollbar::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}
+
+@layer utilities {
+  /* Utility classes to completely hide scrollbars (scrolling none) while retaining smooth touch scrolling */
+  .no-scrollbar,
+  .scrollbar-none {
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+  }
+  .no-scrollbar::-webkit-scrollbar,
+  .scrollbar-none::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
   }
 }

@@ -35,7 +35,13 @@ CREATE POLICY "Allow all access to products" ON public.products
   USING (true)
   WITH CHECK (true);
 
--- 3. TRUCK RECORDS (Full CRUD for anon & authenticated)
+-- 3. TRUCK RECORDS (Full CRUD for anon & authenticated - NO LOGIN REQUIRED TO ENTER DATA)
+ALTER TABLE public.truck_records ADD COLUMN IF NOT EXISTS record_time VARCHAR(20);
+ALTER TABLE public.truck_records ADD COLUMN IF NOT EXISTS tolerance_percent NUMERIC(5, 2) NOT NULL DEFAULT 0.40;
+ALTER TABLE public.truck_records ADD COLUMN IF NOT EXISTS driver_name VARCHAR(255);
+ALTER TABLE public.truck_records ADD COLUMN IF NOT EXISTS updated_by VARCHAR(255);
+ALTER TABLE public.truck_records ADD COLUMN IF NOT EXISTS updated_by_id UUID REFERENCES auth.users(id) ON DELETE SET NULL;
+
 ALTER TABLE public.truck_records ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow read truck records" ON public.truck_records;
@@ -53,6 +59,12 @@ CREATE POLICY "Allow all access to truck records" ON public.truck_records
   WITH CHECK (true);
 
 -- 4. TRUCK RECORD ITEMS (Full CRUD for anon & authenticated)
+ALTER TABLE public.truck_record_items ADD COLUMN IF NOT EXISTS product_name_kh VARCHAR(255);
+ALTER TABLE public.truck_record_items ADD COLUMN IF NOT EXISTS product_name_en VARCHAR(255);
+ALTER TABLE public.truck_record_items ADD COLUMN IF NOT EXISTS packaging_spec VARCHAR(255);
+ALTER TABLE public.truck_record_items ADD COLUMN IF NOT EXISTS unit VARCHAR(50);
+ALTER TABLE public.truck_record_items ADD COLUMN IF NOT EXISTS image_url TEXT;
+
 ALTER TABLE public.truck_record_items ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow read truck items" ON public.truck_record_items;
@@ -91,12 +103,12 @@ SELECT
     COALESCE(raw_user_meta_data->>'full_name', raw_user_meta_data->>'name', split_part(email, '@', 1)),
     'admin'
 FROM auth.users
-WHERE LOWER(email) IN ('pheaktra.st67@gmail.com', 'lynasem99@gmail.com')
+WHERE LOWER(email) IN ('pheaktra.st67@gmail.com', 'lyna.sem99@gmail.com', 'lynasem99@gmail.com')
 ON CONFLICT (id) DO UPDATE SET role = 'admin';
 
 UPDATE public.profiles
 SET role = 'admin'
-WHERE LOWER(email) IN ('pheaktra.st67@gmail.com', 'lynasem99@gmail.com');
+WHERE LOWER(email) IN ('pheaktra.st67@gmail.com', 'lyna.sem99@gmail.com', 'lynasem99@gmail.com');
 
 -- 7. Ensure 'inventory-assets' storage bucket is Public and permits all uploads/deletes
 INSERT INTO storage.buckets (id, name, public)
